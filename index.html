@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>世界の国旗 早押しクイズ道場</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg0:#0d1430; --bg1:#141d43; --surface:#1b2650; --surface2:#223065;
+    --line:#33407a; --gold:#e8b44f; --gold-soft:#f2cd82;
+    --ink:#eef2fb; --muted:#9aa6c8; --muted2:#71809f;
+    --ok:#28c08c; --ok-deep:#0f8f66;
+    --ng:#e5484d;               /* 不正解は常にこの暖色レッド固定 */
+    --accent:#5b8dff;
+    --radius:18px;
+    --shadow:0 18px 44px rgba(0,0,0,.42);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Zen Kaku Gothic New",system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1100px 600px at 15% -10%, #1c2a5e 0%, transparent 60%),
+      radial-gradient(900px 520px at 100% 0%, #172152 0%, transparent 55%),
+      linear-gradient(160deg,var(--bg0),var(--bg1));
+    min-height:100dvh;
+    letter-spacing:.01em;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* 経緯線のうっすらした地図帳感 */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.06;
+    background-image:
+      repeating-linear-gradient(0deg,transparent 0 46px,#cdd4ff 46px 47px),
+      repeating-linear-gradient(90deg,transparent 0 46px,#cdd4ff 46px 47px);
+    mask:radial-gradient(120% 90% at 50% 20%,#000 40%,transparent 78%);
+  }
+  .wrap{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:18px 16px 40px;min-height:100dvh;display:flex;flex-direction:column}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ---- 共通ボタン ---- */
+  button{font-family:inherit;cursor:pointer;border:none;color:inherit}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.5em;
+    padding:15px 22px;border-radius:14px;font-weight:900;font-size:1.02rem;
+    background:linear-gradient(180deg,var(--gold-soft),var(--gold));color:#3a2a06;
+    box-shadow:0 10px 22px rgba(232,180,79,.28);transition:transform .12s ease,filter .12s ease;
+  }
+  .btn:active{transform:translateY(1px) scale(.99)}
+  .btn.ghost{background:transparent;color:var(--muted);box-shadow:none;border:1.5px solid var(--line);font-weight:700}
+  .btn.ghost:hover{color:var(--ink)}
+  .btn.block{width:100%}
+  @media (hover:hover) and (pointer:fine){ .btn:hover{filter:brightness(1.05)} }
+
+  /* ---- 画面切替 ---- */
+  .screen{display:none;animation:fade .34s ease}
+  .screen.active{display:flex;flex-direction:column;flex:1}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* ---- TOP ---- */
+  .eyebrow{color:var(--gold);font-weight:700;letter-spacing:.22em;font-size:.72rem;text-transform:uppercase;margin:6px 0 2px}
+  .title{font-weight:900;font-size:2rem;line-height:1.16;margin:0 0 6px}
+  .title .globe{filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
+  .lede{color:var(--muted);font-size:.95rem;line-height:1.7;margin:0 0 16px}
+  .lede b{color:var(--gold-soft)}
+  .hintline{display:flex;align-items:center;gap:8px;color:var(--muted2);font-size:.8rem;margin-bottom:14px}
+  .hintline .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+
+  .genre-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  .gcard{
+    position:relative;text-align:left;padding:18px 16px;border-radius:var(--radius);
+    background:linear-gradient(180deg,var(--surface2),var(--surface));
+    border:1.5px solid var(--line);box-shadow:var(--shadow);
+    transition:transform .14s ease,border-color .14s ease;overflow:hidden;
+  }
+  .gcard .emo{font-size:1.7rem;line-height:1}
+  .gcard .gname{font-weight:900;font-size:1.12rem;margin:8px 0 2px}
+  .gcard .gsub{color:var(--muted);font-size:.76rem}
+  .gcard .go{position:absolute;right:14px;bottom:14px;color:var(--gold);font-weight:900;font-size:.78rem;opacity:.9}
+  .gcard::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 60%,rgba(232,180,79,.10));opacity:0;transition:opacity .2s}
+  .gcard:active{transform:scale(.985)}
+  .gcard.random{grid-column:1 / -1;background:linear-gradient(120deg,#2a2f66,#20265a)}
+  .gcard.random .emo{font-size:1.5rem}
+  @media (hover:hover) and (pointer:fine){ .gcard:hover{transform:translateY(-3px);border-color:var(--gold)} .gcard:hover::after{opacity:1} }
+
+  .toplinks{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .toplinks .btn{flex:1;min-width:150px}
+
+  /* ---- READY（最後の確認）---- */
+  .ready-card{background:linear-gradient(180deg,var(--surface2),var(--surface));border:1.5px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 20px;text-align:center;margin:auto 0}
+  .ready-emo{font-size:3rem;margin-bottom:6px}
+  .ready-genre{font-size:1.55rem;font-weight:900;margin:2px 0 4px}
+  .ready-note{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 20px;text-align:left}
+  .rule{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:.82rem;color:var(--muted)}
+  .rule b{display:block;color:var(--ink);font-weight:900;font-size:.92rem;margin-bottom:1px}
+
+  /* ---- GAME ---- */
+  .hud{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .hud .chip{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;min-width:64px}
+  .hud .chip .k{font-size:.62rem;color:var(--muted2);letter-spacing:.12em}
+  .hud .chip .v{font-weight:900;font-size:1.12rem}
+  .hud .chip.score .v{color:var(--gold-soft)}
+  .hud .qcount{margin-left:auto;color:var(--muted);font-weight:700;font-size:.85rem}
+  .hud .qcount b{color:var(--ink);font-size:1.05rem}
+
+  .timerbar{height:8px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden;margin-bottom:16px}
+  .timerbar > i{display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,var(--ok),var(--gold));transition:width .12s linear}
+  .timerbar.low > i{background:linear-gradient(90deg,var(--ng),#ff7a55)}
+
+  .flagbox{
+    position:relative;width:100%;aspect-ratio:3/2;border-radius:16px;overflow:hidden;
+    background:#0a1130;border:1px solid var(--line);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.03),0 12px 30px rgba(0,0,0,.4);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .flagbox canvas{display:block;width:100%;height:100%}
+  .flag-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted2);font-size:.85rem}
+
+  .qtext{
+    min-height:3.4em;margin:16px 2px 4px;font-size:1.06rem;line-height:1.65;font-weight:700;
+    transition:opacity .28s ease;
+  }
+  .qtext .cursor{display:inline-block;width:.08em;height:1.05em;background:var(--gold);margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .qtext.faded{opacity:0}
+  .q-eyebrow{color:var(--gold);font-weight:700;font-size:.74rem;letter-spacing:.14em}
+
+  .buzzer-area{margin-top:10px}
+  .buzzer{
+    width:100%;padding:18px;border-radius:16px;font-size:1.15rem;font-weight:900;color:#3a2a06;
+    background:linear-gradient(180deg,var(--gold-soft),var(--gold));box-shadow:0 12px 26px rgba(232,180,79,.34);
+    animation:pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{box-shadow:0 12px 26px rgba(232,180,79,.30)}50%{box-shadow:0 12px 34px rgba(232,180,79,.55)}}
+  @media (prefers-reduced-motion:reduce){ .buzzer{animation:none} .qtext .cursor{animation:none} }
+
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+  .choice{
+    padding:16px 14px;border-radius:14px;font-size:1.02rem;font-weight:900;
+    background:var(--surface2);border:1.5px solid var(--line);color:var(--ink);
+    transition:transform .1s ease,background .15s ease,border-color .15s ease;
+  }
+  .choice:active{transform:scale(.98)}
+  @media (hover:hover) and (pointer:fine){ .choice:hover:not([disabled]){border-color:var(--gold);background:#28356e} }
+  .choice.correct{background:linear-gradient(180deg,#2fd39a,var(--ok-deep));border-color:transparent;color:#04241a}
+  .choice.wrong{background:linear-gradient(180deg,#f0666a,var(--ng));border-color:transparent;color:#fff}
+  .choice.dim{opacity:.42}
+  .choice[disabled]{cursor:default}
+
+  /* ---- 正誤トースト／オーバーレイ ---- */
+  .toast-scrim{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;background:rgba(6,10,26,.5);backdrop-filter:blur(2px);padding:0 16px 26px}
+  .toast-scrim.show{display:flex;animation:fade .2s ease}
+  .toast{
+    width:100%;max-width:520px;border-radius:18px;padding:18px 18px 16px;
+    background:linear-gradient(180deg,var(--surface2),var(--surface));border:1.5px solid var(--line);
+    box-shadow:0 -8px 40px rgba(0,0,0,.5);transform:translateY(8px);animation:pop .26s cubic-bezier(.2,.9,.3,1.2) forwards;
+  }
+  @keyframes pop{to{transform:none}}
+  .toast .badge{font-size:1.28rem;font-weight:900;display:flex;align-items:center;gap:8px}
+  .toast.ok .badge{color:var(--ok)}
+  .toast.ng .badge{color:var(--ng)}
+  .toast .detail{color:var(--muted);font-size:.9rem;margin:6px 0 14px;line-height:1.6}
+  .toast .detail b{color:var(--gold-soft)}
+  .toast .ansname{color:var(--ink);font-weight:900}
+
+  /* ---- RESULT ---- */
+  .result-hero{text-align:center;padding:8px 0 2px}
+  .result-hero .rk{color:var(--muted);font-weight:700;letter-spacing:.18em;font-size:.74rem}
+  .bigscore{font-size:3.6rem;font-weight:900;line-height:1;margin:6px 0 2px;color:var(--gold-soft)}
+  .bigscore small{font-size:1rem;color:var(--muted);font-weight:700;margin-left:4px}
+  .score-break{display:flex;justify-content:center;gap:18px;color:var(--muted);font-size:.85rem;margin-top:6px}
+  .score-break b{color:var(--ink)}
+
+  .hanamaru{display:none;margin:16px auto 4px;text-align:center;animation:stampin .5s cubic-bezier(.2,.9,.3,1.3)}
+  .hanamaru.show{display:block}
+  @keyframes stampin{0%{transform:scale(2.4) rotate(-16deg);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
+  .hanamaru svg{width:118px;height:118px;filter:drop-shadow(0 6px 14px rgba(229,72,77,.4))}
+  .hanamaru .cap{color:var(--ng);font-weight:900;margin-top:2px;letter-spacing:.1em}
+
+  .section-h{font-weight:900;font-size:1rem;margin:22px 2px 10px;display:flex;align-items:center;gap:8px}
+  .section-h .bar{width:4px;height:16px;border-radius:2px;background:var(--gold)}
+
+  /* 復習 */
+  .review{display:flex;flex-direction:column;gap:10px}
+  .rev-item{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .rev-item canvas{width:66px;height:44px;border-radius:6px;flex:none;border:1px solid var(--line);background:#0a1130}
+  .rev-item .rt{min-width:0}
+  .rev-item .rt .yourbad{color:var(--ng);font-size:.78rem;font-weight:700}
+  .rev-item .rt .right{font-weight:900;font-size:1.02rem}
+  .rev-item .rt .rhint{color:var(--muted);font-size:.76rem;line-height:1.5;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .allcorrect{background:rgba(40,192,140,.1);border:1px solid rgba(40,192,140,.4);border-radius:14px;padding:16px;text-align:center;color:var(--ok);font-weight:900}
+
+  /* ランキング */
+  table.rank{width:100%;border-collapse:collapse;font-size:.9rem}
+  table.rank th,table.rank td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line)}
+  table.rank th{color:var(--muted2);font-size:.72rem;letter-spacing:.1em;font-weight:700}
+  table.rank td.num{text-align:right;font-weight:900}
+  table.rank tr.me td{color:var(--gold-soft)}
+  table.rank .medal{width:26px}
+  .rank-empty{color:var(--muted);font-size:.85rem;text-align:center;padding:14px}
+
+  .result-actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+  .result-actions .btn{flex:1;min-width:150px}
+
+  /* 戻る（ポータル）バー */
+  .portal-back{position:sticky;top:0;z-index:5;margin:-2px 0 10px}
+  .portal-back a{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.82rem;font-weight:700;text-decoration:none;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(13,20,48,.7);backdrop-filter:blur(6px)}
+  @media (hover:hover) and (pointer:fine){ .portal-back a:hover{color:var(--ink);border-color:var(--gold)} }
+
+  .footer{margin-top:auto;padding-top:20px;color:var(--muted2);font-size:.72rem;text-align:center}
+
+  @media (max-width:380px){ .title{font-size:1.7rem} .rules{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= TOP ================= -->
+  <section id="topScreen" class="screen active">
+    <div class="portal-back"><a href="https://pecpec37-gift.github.io/portal/">← ポータルサイトに戻る</a></div>
+    <p class="eyebrow">World Flags Quiz</p>
+    <h1 class="title"><span class="globe">🌍</span> 世界の国旗<br>早押しクイズ道場</h1>
+    <p class="lede">国旗イラストとヒントから国名を当てる早押しクイズ。<b>ジャンルをクリックすればすぐスタート</b>（次の画面のボタンは最後の確認だけ）。全世界150問以上のプールから毎回10問をランダム出題します。</p>
+    <div class="hintline"><span class="dot"></span>制限30秒・正解で+10点＆+5秒・100点以上で花丸🌸</div>
+
+    <div class="genre-grid" id="genreGrid"></div>
+
+    <div class="toplinks">
+      <button class="btn ghost" id="topRankBtn">🏆 ランキングを見る</button>
+    </div>
+  </section>
+
+  <!-- ================= READY（最後の確認）================= -->
+  <section id="readyScreen" class="screen">
+    <div class="portal-back"><a href="https://pecpec37-gift.github.io/portal/">← ポータルサイトに戻る</a></div>
+    <div class="ready-card">
+      <div class="ready-emo" id="readyEmo">🌏</div>
+      <div class="ready-genre" id="readyGenre">アジア</div>
+      <div class="ready-note" id="readyNote">この設定で10問に挑戦します</div>
+      <div class="rules">
+        <div class="rule"><b>10問</b>ランダム出題</div>
+        <div class="rule"><b>30秒</b>＋残り時間ボーナス</div>
+        <div class="rule"><b>+10点/+5秒</b>正解時</div>
+        <div class="rule"><b>−5秒</b>不正解（減点なし）</div>
+      </div>
+      <button class="btn block" id="startBtn" style="font-size:1.15rem;padding:18px">スタート！</button>
+      <button class="btn ghost block" id="readyBackBtn" style="margin-top:10px">ジャンルを選び直す</button>
+    </div>
+  </section>
+
+  <!-- ================= GAME ================= -->
+  <section id="gameScreen" class="screen">
+    <div class="hud">
+      <div class="chip score"><div class="k">SCORE</div><div class="v num" id="hudScore">0</div></div>
+      <div class="chip"><div class="k">TIME</div><div class="v num" id="hudTime">30</div></div>
+      <div class="qcount"><b id="hudQ">1</b> / 10</div>
+    </div>
+    <div class="timerbar" id="timerBar"><i id="timerFill"></i></div>
+
+    <div class="flagbox">
+      <canvas id="flagCanvas"></canvas>
+      <div class="flag-loading" id="flagLoading">国旗を読み込み中…</div>
+    </div>
+
+    <div class="q-eyebrow" style="margin-top:14px">HINT</div>
+    <div class="qtext" id="qText"></div>
+
+    <div class="buzzer-area" id="buzzerArea">
+      <button class="buzzer" id="buzzerBtn">🔔 回答する！</button>
+    </div>
+    <div class="choices" id="choices" style="display:none"></div>
+  </section>
+
+  <!-- ================= RESULT ================= -->
+  <section id="resultScreen" class="screen">
+    <div class="portal-back"><a href="https://pecpec37-gift.github.io/portal/">← ポータルサイトに戻る</a></div>
+    <div class="result-hero">
+      <div class="rk" id="resultGenreLabel">アジア</div>
+      <div class="bigscore num"><span id="finalScore">0</span><small>点</small></div>
+      <div class="score-break">
+        <span>正解 <b class="num" id="finalCorrect">0</b>/10</span>
+        <span>時間ボーナス <b class="num" id="finalBonus">0</b></span>
+      </div>
+    </div>
+
+    <div class="hanamaru" id="hanamaru">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <g fill="none" stroke="#e5484d" stroke-width="5" stroke-linecap="round">
+          <circle cx="50" cy="50" r="30"/>
+          <path d="M50 20 C58 30 58 42 50 50 C42 58 42 70 50 80"/>
+          <path d="M30 40 C40 46 52 46 62 40"/>
+          <path d="M30 60 C40 54 52 54 62 60"/>
+        </g>
+      </svg>
+      <div class="cap">🌸 花丸 GET！ 🌸</div>
+    </div>
+
+    <div class="section-h"><span class="bar"></span>まちがえた問題</div>
+    <div class="review" id="reviewList"></div>
+
+    <div class="section-h"><span class="bar"></span>スコアランキング（このデバイス）</div>
+    <div id="rankWrap"></div>
+
+    <div class="result-actions">
+      <button class="btn" id="retryBtn">もう一度（同じジャンル）</button>
+      <button class="btn ghost" id="homeBtn">ジャンル選択へ</button>
+    </div>
+  </section>
+
+  <div class="footer">とみやんのゲームランド ／ World Flags Quiz</div>
+</div>
+
+<!-- 正誤トースト -->
+<div class="toast-scrim" id="toastScrim">
+  <div class="toast" id="toast">
+    <div class="badge" id="toastBadge">✅ 正解！</div>
+    <div class="detail" id="toastDetail"></div>
+    <button class="btn block" id="nextBtn">次の問題へ →</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   世界の国旗 早押しクイズ道場
+   - 単一ファイル / 外部依存は国旗画像(flagcdn)とフォントのみ
+   - canvasは画面サイズに応じて動的リサイズ
+   ========================================================= */
+
+/* ---------- 問題プール（全153カ国） ---------- */
+const R = { AS:'アジア', EU:'ヨーロッパ', AF:'アフリカ', AM:'アメリカ', OC:'オセアニア' };
+
+const ALL = [
+  // ---- アジア (33) ----
+  ['jp','日本','太平洋に浮かぶ島国。首都は東京。白地に赤い日の丸。',R.AS],
+  ['cn','中国','世界最大級の人口。首都は北京。赤地に5つの黄色い星。',R.AS],
+  ['kr','韓国','太極旗で知られる。首都はソウル。',R.AS],
+  ['kp','北朝鮮','朝鮮半島北部。首都はピョンヤン。',R.AS],
+  ['in','インド','サフラン・白・緑の三色に法輪。首都はニューデリー。',R.AS],
+  ['th','タイ','赤白青の五本線。首都はバンコク。',R.AS],
+  ['vn','ベトナム','赤地に黄色い一つ星。首都はハノイ。',R.AS],
+  ['id','インドネシア','赤白の横二色旗。首都はジャカルタ。',R.AS],
+  ['my','マレーシア','赤白の縞に三日月と星。首都はクアラルンプール。',R.AS],
+  ['ph','フィリピン','7000以上の島々。首都はマニラ。',R.AS],
+  ['sg','シンガポール','都市国家。三日月と5つの星。',R.AS],
+  ['mm','ミャンマー','黄緑赤の横三色に白い星。首都はネピドー。',R.AS],
+  ['kh','カンボジア','国旗にアンコールワットが描かれる。首都はプノンペン。',R.AS],
+  ['la','ラオス','内陸国。赤地に青帯と白い円。首都はビエンチャン。',R.AS],
+  ['np','ネパール','世界で唯一の非長方形の国旗。首都はカトマンズ。',R.AS],
+  ['bd','バングラデシュ','緑地に赤い円。首都はダッカ。',R.AS],
+  ['lk','スリランカ','ライオンが剣を持つ国旗。首都はスリジャヤワルダナプラコッテ。',R.AS],
+  ['pk','パキスタン','緑地に三日月と星。首都はイスラマバード。',R.AS],
+  ['af','アフガニスタン','内陸国。首都はカブール。',R.AS],
+  ['ir','イラン','緑白赤の三色にアラビア文字。首都はテヘラン。',R.AS],
+  ['iq','イラク','赤白黒に緑のアラビア文字。首都はバグダッド。',R.AS],
+  ['sa','サウジアラビア','緑地にアラビア文字と剣。首都はリヤド。',R.AS],
+  ['ae','アラブ首長国連邦','赤緑白黒の国旗。首都はアブダビ。',R.AS],
+  ['il','イスラエル','ダビデの星。首都機能はエルサレム。',R.AS],
+  ['tr','トルコ','赤地に三日月と星。アジアと欧州にまたがる。首都はアンカラ。',R.AS],
+  ['jo','ヨルダン','赤白黒に赤い三角と星。首都はアンマン。',R.AS],
+  ['lb','レバノン','中央にレバノン杉。首都はベイルート。',R.AS],
+  ['sy','シリア','赤白黒に2つの緑の星。首都はダマスカス。',R.AS],
+  ['qa','カタール','えび茶色と白のギザギザ境界。首都はドーハ。',R.AS],
+  ['kw','クウェート','緑白赤に黒い台形。首都はクウェート市。',R.AS],
+  ['mn','モンゴル','赤青赤にソヨンボ紋章。首都はウランバートル。',R.AS],
+  ['uz','ウズベキスタン','水色白緑に三日月と星。首都はタシケント。',R.AS],
+  ['kz','カザフスタン','水色地に太陽と草原の鷲。首都はアスタナ。',R.AS],
+
+  // ---- ヨーロッパ (39) ----
+  ['gb','イギリス','ユニオンジャック。首都はロンドン。',R.EU],
+  ['fr','フランス','青白赤のトリコロール。首都はパリ。',R.EU],
+  ['de','ドイツ','黒赤金の横三色。首都はベルリン。',R.EU],
+  ['it','イタリア','緑白赤の縦三色。首都はローマ。',R.EU],
+  ['es','スペイン','赤黄赤に紋章。首都はマドリード。',R.EU],
+  ['pt','ポルトガル','緑と赤に紋章と天球儀。首都はリスボン。',R.EU],
+  ['nl','オランダ','赤白青の横三色。首都はアムステルダム。',R.EU],
+  ['be','ベルギー','黒黄赤の縦三色。首都はブリュッセル。',R.EU],
+  ['ch','スイス','正方形。赤地に白い十字。',R.EU],
+  ['at','オーストリア','赤白赤の横三色。首都はウィーン。',R.EU],
+  ['se','スウェーデン','青地に黄色い十字。首都はストックホルム。',R.EU],
+  ['no','ノルウェー','赤地に紺と白の十字。首都はオスロ。',R.EU],
+  ['fi','フィンランド','白地に青い十字。首都はヘルシンキ。',R.EU],
+  ['dk','デンマーク','赤地に白い十字（ダンネブロ）。首都はコペンハーゲン。',R.EU],
+  ['is','アイスランド','青地に赤白の十字。首都はレイキャビク。',R.EU],
+  ['ie','アイルランド','緑白橙の縦三色。首都はダブリン。',R.EU],
+  ['pl','ポーランド','白と赤の横二色。首都はワルシャワ。',R.EU],
+  ['cz','チェコ','白赤に青い三角。首都はプラハ。',R.EU],
+  ['sk','スロバキア','白青赤に紋章。首都はブラチスラバ。',R.EU],
+  ['hu','ハンガリー','赤白緑の横三色。首都はブダペスト。',R.EU],
+  ['ro','ルーマニア','青黄赤の縦三色。首都はブカレスト。',R.EU],
+  ['bg','ブルガリア','白緑赤の横三色。首都はソフィア。',R.EU],
+  ['gr','ギリシャ','青と白の縞に十字。首都はアテネ。',R.EU],
+  ['ua','ウクライナ','青と黄色の横二色。首都はキーウ。',R.EU],
+  ['ru','ロシア','白青赤の横三色。首都はモスクワ。',R.EU],
+  ['rs','セルビア','赤青白に紋章。首都はベオグラード。',R.EU],
+  ['hr','クロアチア','赤白青に赤白の市松紋章。首都はザグレブ。',R.EU],
+  ['si','スロベニア','白青赤に紋章。首都はリュブリャナ。',R.EU],
+  ['ba','ボスニア・ヘルツェゴビナ','青地に黄色い三角と星。首都はサラエボ。',R.EU],
+  ['al','アルバニア','赤地に黒い双頭の鷲。首都はティラナ。',R.EU],
+  ['mk','北マケドニア','赤地に黄色い太陽。首都はスコピエ。',R.EU],
+  ['ee','エストニア','青黒白の横三色。首都はタリン。',R.EU],
+  ['lv','ラトビア','えび茶と白の横縞。首都はリガ。',R.EU],
+  ['lt','リトアニア','黄緑赤の横三色。首都はビリニュス。',R.EU],
+  ['by','ベラルーシ','赤緑に伝統模様。首都はミンスク。',R.EU],
+  ['md','モルドバ','青黄赤に紋章。首都はキシナウ。',R.EU],
+  ['lu','ルクセンブルク','赤白水色の横三色。首都はルクセンブルク市。',R.EU],
+  ['mt','マルタ','白赤に勲章。地中海の島国。首都はバレッタ。',R.EU],
+  ['cy','キプロス','白地に島の地図とオリーブ。首都はニコシア。',R.EU],
+
+  // ---- アフリカ (34) ----
+  ['eg','エジプト','赤白黒にサラディンの鷲。首都はカイロ。',R.AF],
+  ['za','南アフリカ','6色を使うY字型の国旗。首都はプレトリア。',R.AF],
+  ['ng','ナイジェリア','緑白緑の縦三色。首都はアブジャ。',R.AF],
+  ['ke','ケニア','マサイの盾と槍。首都はナイロビ。',R.AF],
+  ['et','エチオピア','緑黄赤に青い円と星。首都はアディスアベバ。',R.AF],
+  ['gh','ガーナ','赤金緑に黒い星。首都はアクラ。',R.AF],
+  ['ma','モロッコ','赤地に緑の星（スレイマンの印）。首都はラバト。',R.AF],
+  ['dz','アルジェリア','緑白に赤い三日月と星。首都はアルジェ。',R.AF],
+  ['tn','チュニジア','赤地に白い円と三日月と星。首都はチュニス。',R.AF],
+  ['ly','リビア','赤黒緑に白い三日月と星。首都はトリポリ。',R.AF],
+  ['sd','スーダン','赤白黒に緑の三角。首都はハルツーム。',R.AF],
+  ['sn','セネガル','緑黄赤に緑の星。首都はダカール。',R.AF],
+  ['ci','コートジボワール','橙白緑の縦三色。首都はヤムスクロ。',R.AF],
+  ['cm','カメルーン','緑赤黄に黄色い星。首都はヤウンデ。',R.AF],
+  ['tz','タンザニア','斜めの緑黒青に黄縁。首都はドドマ。',R.AF],
+  ['ug','ウガンダ','黒黄赤の横縞にカンムリヅル。首都はカンパラ。',R.AF],
+  ['zw','ジンバブエ','7色の縞に鳥の紋章。首都はハラレ。',R.AF],
+  ['zm','ザンビア','緑地に鷲と赤黒橙の縦帯。首都はルサカ。',R.AF],
+  ['mz','モザンビーク','国旗に本と鍬と銃。首都はマプト。',R.AF],
+  ['ao','アンゴラ','赤黒に歯車と山刀と星。首都はルアンダ。',R.AF],
+  ['rw','ルワンダ','青黄緑に黄色い太陽。首都はキガリ。',R.AF],
+  ['bw','ボツワナ','水色地に黒白の横帯。首都はハボローネ。',R.AF],
+  ['na','ナミビア','対角線に太陽。首都はウィントフック。',R.AF],
+  ['ml','マリ','緑黄赤の縦三色。首都はバマコ。',R.AF],
+  ['bf','ブルキナファソ','赤緑に黄色い星。首都はワガドゥグー。',R.AF],
+  ['ne','ニジェール','橙白緑に橙の円。首都はニアメ。',R.AF],
+  ['td','チャド','青黄赤の縦三色。首都はンジャメナ。',R.AF],
+  ['so','ソマリア','水色地に白い五稜星。首都はモガディシュ。',R.AF],
+  ['mg','マダガスカル','白赤緑の国旗。世界第4の島。首都はアンタナナリボ。',R.AF],
+  ['mu','モーリシャス','赤青黄緑の横四色。インド洋の島国。首都はポートルイス。',R.AF],
+  ['cd','コンゴ民主共和国','水色地に赤い斜め帯と星。首都はキンシャサ。',R.AF],
+  ['cg','コンゴ共和国','緑黄赤の斜め三色。首都はブラザビル。',R.AF],
+  ['ga','ガボン','緑黄青の横三色。首都はリーブルビル。',R.AF],
+  ['bj','ベナン','緑と黄赤の横帯。首都はポルトノボ。',R.AF],
+
+  // ---- アメリカ (32) ----
+  ['us','アメリカ合衆国','星条旗。50の星と13の縞。首都はワシントンD.C.。',R.AM],
+  ['ca','カナダ','赤白赤に赤いカエデの葉。首都はオタワ。',R.AM],
+  ['mx','メキシコ','緑白赤に鷲と蛇の紋章。首都はメキシコシティ。',R.AM],
+  ['br','ブラジル','緑地に黄の菱形と青い天球。首都はブラジリア。',R.AM],
+  ['ar','アルゼンチン','水色白水色に五月の太陽。首都はブエノスアイレス。',R.AM],
+  ['cl','チリ','白赤に青地の白い星。首都はサンティアゴ。',R.AM],
+  ['co','コロンビア','黄青赤の横三色。首都はボゴタ。',R.AM],
+  ['pe','ペルー','赤白赤の縦三色。首都はリマ。',R.AM],
+  ['ve','ベネズエラ','黄青赤に弧を描く星。首都はカラカス。',R.AM],
+  ['ec','エクアドル','黄青赤に紋章。首都はキト。',R.AM],
+  ['bo','ボリビア','赤黄緑の横三色に紋章。首都はスクレ。',R.AM],
+  ['py','パラグアイ','裏表で紋章が違う珍しい国旗。首都はアスンシオン。',R.AM],
+  ['uy','ウルグアイ','白青の縞に五月の太陽。首都はモンテビデオ。',R.AM],
+  ['cu','キューバ','青白の縞に赤い三角と白星。首都はハバナ。',R.AM],
+  ['jm','ジャマイカ','黒緑金の斜め十字。首都はキングストン。',R.AM],
+  ['ht','ハイチ','青赤に中央の紋章。首都はポルトープランス。',R.AM],
+  ['do','ドミニカ共和国','青赤を白十字で分割。首都はサントドミンゴ。',R.AM],
+  ['gt','グアテマラ','水色白水色にケツァール鳥。首都はグアテマラシティ。',R.AM],
+  ['hn','ホンジュラス','水色白に5つの星。首都はテグシガルパ。',R.AM],
+  ['sv','エルサルバドル','青白青に紋章。首都はサンサルバドル。',R.AM],
+  ['ni','ニカラグア','青白青に虹の紋章。首都はマナグア。',R.AM],
+  ['cr','コスタリカ','青白赤の横帯。首都はサンホセ。',R.AM],
+  ['pa','パナマ','四分割に青と赤の星。首都はパナマシティ。',R.AM],
+  ['bs','バハマ','水色に黒い三角。首都はナッソー。',R.AM],
+  ['tt','トリニダード・トバゴ','赤地に黒白の斜め帯。首都はポートオブスペイン。',R.AM],
+  ['bb','バルバドス','青金青に黒い三叉槍。首都はブリッジタウン。',R.AM],
+  ['bz','ベリーズ','青地に赤帯と紋章。首都はベルモパン。',R.AM],
+  ['gy','ガイアナ','緑地に赤と黄の矢じり。首都はジョージタウン。',R.AM],
+  ['sr','スリナム','緑白赤に黄色い星。首都はパラマリボ。',R.AM],
+  ['gd','グレナダ','赤枠に星とナツメグ。首都はセントジョージズ。',R.AM],
+  ['lc','セントルシア','水色地に黒白金の三角。首都はカストリーズ。',R.AM],
+  ['ag','アンティグア・バーブーダ','V字に昇る太陽。首都はセントジョンズ。',R.AM],
+
+  // ---- オセアニア (15) ----
+  ['au','オーストラリア','ユニオンジャックと南十字星。首都はキャンベラ。',R.OC],
+  ['nz','ニュージーランド','ユニオンジャックと赤い南十字星。首都はウェリントン。',R.OC],
+  ['fj','フィジー','水色地にユニオンジャックと紋章。首都はスバ。',R.OC],
+  ['pg','パプアニューギニア','黒赤に極楽鳥と南十字星。首都はポートモレスビー。',R.OC],
+  ['sb','ソロモン諸島','青緑を斜めに分け5つの星。首都はホニアラ。',R.OC],
+  ['vu','バヌアツ','黒Y字に猪の牙の紋章。首都はポートビラ。',R.OC],
+  ['ws','サモア','赤地に青い枠と南十字星。首都はアピア。',R.OC],
+  ['to','トンガ','赤地に白い枠と赤十字。首都はヌクアロファ。',R.OC],
+  ['ki','キリバス','赤地に軍艦鳥と昇る太陽。首都はタラワ。',R.OC],
+  ['tv','ツバル','水色地にユニオンジャックと9つの星。首都はフナフティ。',R.OC],
+  ['nr','ナウル','青地に細い黄線と白い星。首都機能はヤレン。',R.OC],
+  ['fm','ミクロネシア連邦','水色地に4つの白い星。首都はパリキール。',R.OC],
+  ['mh','マーシャル諸島','青地に橙白の帯と星。首都はマジュロ。',R.OC],
+  ['pw','パラオ','水色地に黄色い満月。首都はマルキョク。',R.OC],
+  ['ck','クック諸島','ユニオンジャックと15の星の輪。首都はアバルア。',R.OC],
+];
+
+/* ---------- ジャンル定義 ---------- */
+const GENRES = [
+  { id:'AS', name:'アジア',       emo:'🌏', sub:'日本・中国・インド ほか' },
+  { id:'EU', name:'ヨーロッパ',   emo:'🏰', sub:'フランス・ドイツ ほか' },
+  { id:'AF', name:'アフリカ',     emo:'🦁', sub:'エジプト・ケニア ほか' },
+  { id:'AM', name:'アメリカ',     emo:'🗽', sub:'米国・ブラジル ほか' },
+  { id:'OC', name:'オセアニア',   emo:'🏝️', sub:'豪州・フィジー ほか' },
+  { id:'RD', name:'ランダム',     emo:'🎲', sub:'全世界からごちゃまぜ出題' },
+];
+const REGION_OF = { AS:R.AS, EU:R.EU, AF:R.AF, AM:R.AM, OC:R.OC };
+
+/* ---------- 状態 ---------- */
+const QUESTIONS_PER_GAME = 10;
+const START_TIME = 30;
+const TYPE_SPEED = 120;          // 1文字120ms
+const HANAMARU_SCORE = 100;
+const RANK_KEY = 'flagquiz_ranking_v1';
+
+let state = null;   // 進行中ゲームの状態
+let typeTimer = null;
+let typeGen = 0;    // 世代カウンタ（古いタイプ処理を無効化）
+let tickTimer = null;
+let flagImg = null;
+
+/* ---------- ユーティリティ ---------- */
+function $(id){ return document.getElementById(id); }
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function poolForGenre(gid){
+  if(gid==='RD') return ALL.slice();
+  const region = REGION_OF[gid];
+  return ALL.filter(r=>r[3]===region);
+}
+function toObj(row){ return { code:row[0], name:row[1], hint:row[2], region:row[3] }; }
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+/* ---------- TOP：ジャンルカード生成 ---------- */
+function buildGenreCards(){
+  const grid = $('genreGrid');
+  grid.innerHTML='';
+  GENRES.forEach(g=>{
+    const b=document.createElement('button');
+    b.className='gcard'+(g.id==='RD'?' random':'');
+    const count = g.id==='RD'? ALL.length : poolForGenre(g.id).length;
+    b.innerHTML=`<div class="emo">${g.emo}</div>
+      <div class="gname">${g.name}</div>
+      <div class="gsub">${g.sub}</div>
+      <div class="go">${count}問から出題 →</div>`;
+    b.addEventListener('click',()=>gotoReady(g.id));
+    grid.appendChild(b);
+  });
+}
+
+/* ---------- READY（最後の確認） ---------- */
+let pendingGenre = null;
+function gotoReady(gid){
+  pendingGenre = gid;
+  const g = GENRES.find(x=>x.id===gid);
+  $('readyEmo').textContent = g.emo;
+  $('readyGenre').textContent = g.name;
+  const count = gid==='RD'? ALL.length : poolForGenre(gid).length;
+  $('readyNote').textContent = `${count}問のプールから10問に挑戦します`;
+  showScreen('readyScreen');
+}
+
+/* ---------- ゲーム開始 ---------- */
+function startGame(){
+  const gid = pendingGenre;
+  const pool = poolForGenre(gid).map(toObj);
+  const picked = shuffle(pool).slice(0, QUESTIONS_PER_GAME);
+
+  // 各問の4択を生成（正解＋同地域の誤答3、位置はシャッフル）
+  const questions = picked.map(q=>{
+    let distractPool = ALL.map(toObj).filter(x=>x.code!==q.code);
+    const sameRegion = distractPool.filter(x=>x.region===q.region);
+    const base = (sameRegion.length>=3? sameRegion : distractPool);
+    const distractors = shuffle(base).slice(0,3);
+    const options = shuffle([q, ...distractors]).map(o=>o.name);
+    return { ...q, options, answer:q.name };
+  });
+
+  state = {
+    genre: gid,
+    genreName: GENRES.find(x=>x.id===gid).name,
+    questions,
+    idx:0,
+    score:0,
+    correct:0,
+    time:START_TIME,
+    wrongs:[],       // 復習用
+    phase:'idle',
+    lastGain:0,
+  };
+
+  showScreen('gameScreen');
+  startTicker();
+  loadQuestion();
+}
+
+/* ---------- タイマー ---------- */
+function startTicker(){
+  stopTicker();
+  tickTimer = setInterval(()=>{
+    if(state.phase==='feedback' || state.phase==='ended') return; // フィードバック中は停止
+    state.time -= 0.1;
+    if(state.time<=0){ state.time=0; renderTime(); endGame(true); return; }
+    renderTime();
+  },100);
+}
+function stopTicker(){ if(tickTimer){ clearInterval(tickTimer); tickTimer=null; } }
+function renderTime(){
+  const t = Math.max(0,state.time);
+  $('hudTime').textContent = Math.ceil(t);
+  const pct = Math.max(0, Math.min(100, (t/START_TIME)*100));
+  $('timerFill').style.width = pct+'%';
+  $('timerBar').classList.toggle('low', t<=8);
+}
+
+/* ---------- 問題ロード ---------- */
+function loadQuestion(){
+  const q = state.questions[state.idx];
+  state.phase='reading';
+  $('hudScore').textContent = state.score;
+  $('hudQ').textContent = state.idx+1;
+  renderTime();
+
+  // 画面リセット
+  const qt = $('qText');
+  qt.classList.remove('faded');
+  qt.innerHTML='';
+  $('choices').style.display='none';
+  $('choices').innerHTML='';
+  $('buzzerArea').style.display='block';
+  $('buzzerBtn').disabled=false;
+
+  // 国旗ロード＆描画
+  loadFlag(q.code);
+
+  // タイプライター開始
+  startTypewriter(q.hint);
+}
+
+/* ---------- 国旗（canvas動的リサイズ） ---------- */
+function loadFlag(code){
+  $('flagLoading').style.display='flex';
+  flagImg = new Image();
+  flagImg.onload = ()=>{ $('flagLoading').style.display='none'; drawFlag(); };
+  flagImg.onerror = ()=>{ $('flagLoading').style.display='none'; flagImg=null; drawFlag(code); };
+  flagImg.src = `https://flagcdn.com/w640/${code}.png`;
+  drawFlag(); // 読み込み前も枠を用意
+}
+function drawFlag(fallbackCode){
+  const canvas = $('flagCanvas');
+  const box = canvas.parentElement;
+  const dpr = window.devicePixelRatio||1;
+  const w = box.clientWidth, h = box.clientHeight;
+  if(w===0||h===0) return;
+  canvas.width = Math.round(w*dpr);
+  canvas.height = Math.round(h*dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+
+  if(flagImg && flagImg.complete && flagImg.naturalWidth>0){
+    // アスペクト比を保って中央にフィット（レターボックス）
+    const iw=flagImg.naturalWidth, ih=flagImg.naturalHeight;
+    const scale = Math.min(w/iw, h/ih);
+    const dw=iw*scale, dh=ih*scale;
+    const dx=(w-dw)/2, dy=(h-dh)/2;
+    ctx.drawImage(flagImg,dx,dy,dw,dh);
+  } else {
+    // 読み込み失敗時のプレースホルダ
+    ctx.fillStyle='#0a1130'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#71809f'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='700 '+Math.round(h*0.18)+'px "Zen Kaku Gothic New",sans-serif';
+    ctx.fillText((fallbackCode||'').toUpperCase()||'国旗', w/2, h/2);
+  }
+}
+// リサイズ追従
+window.addEventListener('resize', ()=>{ if($('gameScreen').classList.contains('active')) drawFlag(); });
+if(window.ResizeObserver){
+  const ro=new ResizeObserver(()=>{ if($('gameScreen').classList.contains('active')) drawFlag(); });
+  window.addEventListener('DOMContentLoaded',()=>{ const fb=document.querySelector('.flagbox'); if(fb) ro.observe(fb); });
+}
+
+/* ---------- タイプライター ---------- */
+function startTypewriter(text){
+  clearTimeout(typeTimer);
+  typeGen++;
+  const gen = typeGen;
+  const qt = $('qText');
+  let i=0;
+  const step=()=>{
+    if(gen!==typeGen) return;             // 古い世代は破棄
+    qt.innerHTML = escapeHtml(text.slice(0,i)) + (i<text.length? '<span class="cursor"></span>':'');
+    if(i<text.length){ i++; typeTimer=setTimeout(step,TYPE_SPEED); }
+  };
+  step();
+}
+function stopTypewriter(){ typeGen++; clearTimeout(typeTimer); }
+function escapeHtml(s){ return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+/* ---------- バズー：回答する！ ---------- */
+$('buzzerBtn').addEventListener('click',()=>{
+  if(state.phase!=='reading') return;
+  state.phase='answering';
+  stopTypewriter();                       // タイプライター停止
+  $('buzzerBtn').disabled=true;
+  const qt=$('qText');
+  qt.classList.add('faded');              // 問題文フェードアウト
+  setTimeout(()=>{
+    $('buzzerArea').style.display='none';
+    showChoices();                        // 4択表示
+  },300);
+});
+
+function showChoices(){
+  const q=state.questions[state.idx];
+  const box=$('choices');
+  box.innerHTML='';
+  q.options.forEach(opt=>{
+    const b=document.createElement('button');
+    b.className='choice';
+    b.textContent=opt;
+    b.addEventListener('click',()=>selectAnswer(b,opt));
+    box.appendChild(b);
+  });
+  box.style.display='grid';
+}
+
+/* ---------- 回答選択 ---------- */
+function selectAnswer(btn, chosen){
+  if(state.phase!=='answering') return;
+  state.phase='feedback';                  // タイマー停止フェーズ
+  const q=state.questions[state.idx];
+  const isCorrect = chosen===q.answer;
+
+  // 選択肢の色付け
+  const btns=[...$('choices').children];
+  btns.forEach(b=>{
+    b.disabled=true;
+    if(b.textContent===q.answer) b.classList.add('correct');
+    else if(b===btn) b.classList.add('wrong');
+    else b.classList.add('dim');
+  });
+
+  // スコア・時間の変動
+  if(isCorrect){
+    state.score+=10; state.correct++; state.time+=5; state.lastGain=10;
+  } else {
+    state.time-=5; state.lastGain=0;
+    state.wrongs.push({ code:q.code, name:q.answer, hint:q.hint, chosen });
+    if(state.time<0) state.time=0;
+  }
+  $('hudScore').textContent=state.score;
+  renderTime();
+
+  // 問題文を全文でフェードイン再表示
+  const qt=$('qText');
+  qt.innerHTML=escapeHtml(q.hint);
+  qt.classList.remove('faded');
+
+  // 0.6秒後にトースト表示
+  setTimeout(()=>showToast(isCorrect,q),600);
+}
+
+/* ---------- トースト（正誤オーバーレイ） ---------- */
+function showToast(isCorrect,q){
+  const toast=$('toast'), scrim=$('toastScrim');
+  toast.classList.toggle('ok',isCorrect);
+  toast.classList.toggle('ng',!isCorrect);
+  if(isCorrect){
+    $('toastBadge').textContent='✅ 正解！';
+    $('toastDetail').innerHTML=`<b>+10点</b> ／ 時間 <b>+5秒</b>`;
+  } else {
+    $('toastBadge').textContent='❌ 不正解';
+    $('toastDetail').innerHTML=`正解は <span class="ansname">${escapeHtml(q.answer)}</span> ／ 時間 <b>−5秒</b>（減点なし）`;
+  }
+  scrim.classList.add('show');
+}
+$('nextBtn').addEventListener('click',()=>{
+  $('toastScrim').classList.remove('show');   // 押した瞬間にトーストが消える
+  state.idx++;
+  if(state.idx>=state.questions.length){ endGame(false); }
+  else { loadQuestion(); }
+});
+
+/* ---------- 終了 ---------- */
+function endGame(timedOut){
+  if(state.phase==='ended') return;
+  state.phase='ended';
+  stopTicker();
+  stopTypewriter();
+  $('toastScrim').classList.remove('show');
+
+  const bonus = timedOut? 0 : Math.floor(state.time);
+  const total = state.score + bonus;
+  state.finalTotal = total;
+
+  $('resultGenreLabel').textContent = state.genreName + (timedOut? '｜時間切れ':'｜クリア');
+  $('finalScore').textContent = total;
+  $('finalCorrect').textContent = state.correct;
+  $('finalBonus').textContent = bonus;
+
+  // 花丸
+  $('hanamaru').classList.toggle('show', total>=HANAMARU_SCORE);
+
+  buildReview();
+  saveRank(total);
+  renderRank(total);
+
+  showScreen('resultScreen');
+}
+
+/* ---------- 復習（まちがえた問題） ---------- */
+function buildReview(){
+  const list=$('reviewList');
+  list.innerHTML='';
+  if(state.wrongs.length===0){
+    const d=document.createElement('div');
+    d.className='allcorrect';
+    d.textContent='全問正解！ まちがいはありません 🎉';
+    list.appendChild(d);
+    return;
+  }
+  state.wrongs.forEach(w=>{
+    const item=document.createElement('div');
+    item.className='rev-item';
+    const cv=document.createElement('canvas');
+    item.appendChild(cv);
+    const rt=document.createElement('div');
+    rt.className='rt';
+    rt.innerHTML=`<div class="yourbad">あなたの回答：${escapeHtml(w.chosen)}</div>
+      <div class="right">✅ ${escapeHtml(w.name)}</div>
+      <div class="rhint">${escapeHtml(w.hint)}</div>`;
+    item.appendChild(rt);
+    list.appendChild(item);
+    // ミニ国旗描画
+    const img=new Image();
+    img.onload=()=>{ const ctx=cv.getContext('2d'); const dpr=window.devicePixelRatio||1;
+      cv.width=66*dpr; cv.height=44*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+      const s=Math.min(66/img.naturalWidth,44/img.naturalHeight);
+      const dw=img.naturalWidth*s, dh=img.naturalHeight*s;
+      ctx.drawImage(img,(66-dw)/2,(44-dh)/2,dw,dh);
+    };
+    img.src=`https://flagcdn.com/w320/${w.code}.png`;
+  });
+}
+
+/* ---------- ランキング（localStorage） ---------- */
+function loadRank(){
+  try{ return JSON.parse(localStorage.getItem(RANK_KEY))||[]; }catch(e){ return []; }
+}
+function saveRank(total){
+  const list=loadRank();
+  const entry={ score:total, genre:state.genreName, date:new Date().toISOString(), _me:true };
+  list.push(entry);
+  list.sort((a,b)=>b.score-a.score);
+  const trimmed=list.slice(0,10);
+  // 保存時は_meを外す
+  localStorage.setItem(RANK_KEY, JSON.stringify(trimmed.map(({_me,...r})=>r)));
+  state._rankSnapshot=trimmed;
+}
+function renderRank(myTotal){
+  const wrap=$('rankWrap');
+  const list=state._rankSnapshot||loadRank();
+  if(list.length===0){ wrap.innerHTML='<div class="rank-empty">まだ記録がありません</div>'; return; }
+  const medals=['🥇','🥈','🥉'];
+  let myMarked=false;
+  const rows=list.map((r,i)=>{
+    const isMe = r._me && !myMarked && r.score===myTotal;
+    if(isMe) myMarked=true;
+    const d=new Date(r.date);
+    const ds=`${d.getMonth()+1}/${d.getDate()}`;
+    return `<tr class="${isMe?'me':''}">
+      <td class="medal">${medals[i]||(i+1)}</td>
+      <td>${escapeHtml(r.genre)}</td>
+      <td style="color:var(--muted2);font-size:.78rem">${ds}</td>
+      <td class="num">${r.score}</td>
+    </tr>`;
+  }).join('');
+  wrap.innerHTML=`<table class="rank">
+    <thead><tr><th class="medal"></th><th>ジャンル</th><th>日付</th><th style="text-align:right">スコア</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+/* ---------- TOPからランキング閲覧 ---------- */
+$('topRankBtn').addEventListener('click',()=>{
+  // 結果画面のランキング欄だけ流用して表示
+  state = state||{};
+  $('resultGenreLabel').textContent='ランキング';
+  $('finalScore').textContent = (loadRank()[0]?.score)||0;
+  $('finalCorrect').textContent='-';
+  $('finalBonus').textContent='-';
+  $('hanamaru').classList.remove('show');
+  $('reviewList').innerHTML='<div class="rank-empty">ゲームをプレイすると、まちがえた問題がここに表示されます</div>';
+  state._rankSnapshot=loadRank();
+  renderRank(-1);
+  showScreen('resultScreen');
+});
+
+/* ---------- ナビゲーション ---------- */
+$('startBtn').addEventListener('click', startGame);
+$('readyBackBtn').addEventListener('click', ()=>showScreen('topScreen'));
+$('retryBtn').addEventListener('click', ()=>{ if(pendingGenre) startGame(); else showScreen('topScreen'); });
+$('homeBtn').addEventListener('click', ()=>showScreen('topScreen'));
+
+/* ---------- 初期化 ---------- */
+buildGenreCards();
+</script>
+</body>
+</html>
